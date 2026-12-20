@@ -10,10 +10,9 @@ Provides a basic AR 25-50 memo in latex.
   Upstream defaults the body to Times New Roman; to match it, put `\setmainfont{Times New Roman}` in the preamble.
 - Strikethrough in Markdown (`~~text~~`) uses the `soul` package.
 
-Arch Linux:
+Arch Linux (Arial comes from the AUR package `ttf-ms-fonts`, which pacman cannot install):
 
 ```bash
-paru -S ttf-ms-fonts
 sudo pacman -S texlive-xetex texlive-luatex texlive-fontsrecommended texlive-plaingeneric texlive-binextra
 fc-match Arial
 ```
