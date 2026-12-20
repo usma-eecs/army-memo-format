@@ -2,6 +2,30 @@
 	  % \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 
 \documentclass{armymemo}
+$if(highlighting-macros)$
+
+% syntax highlighting for code blocks
+$highlighting-macros$
+$endif$
+$if(tables)$
+
+% pandoc uses a dummy counter for tables without captions
+\makeatletter
+\newcounter{none}
+\makeatother
+$endif$
+$if(strikeout)$
+
+% pandoc writes strikeout as \st{}, which armymemo defines as a superscript "st".
+% Only documents that use ~~strikeout~~ replace it.
+\makeatletter
+\newcommand{\am@plainst}[1]{#1}
+\IfFileExists{soul.sty}{\let\st\relax\usepackage{soul}}{%
+  \IfFileExists{ulem.sty}{\usepackage[normalem]{ulem}\let\st\sout}{%
+    \typeout{armymemo: neither soul nor ulem is installed, strikeout will print as plain text}%
+    \let\st\am@plainst}}
+\makeatother
+$endif$
 
 \address{$address1$}
 \address{$address2$}
