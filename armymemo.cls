@@ -91,9 +91,10 @@
 % AR 25-50 allows command direction of font selection. This fork requires Arial
 % for both body and letterhead, and fails to compile if Arial is not installed:
 % no substitute fonts. Override the body with \setmainfont{Times New Roman}.
+% must come before \setmainfont, or XeLaTeX prints ``quotes'' as literal backticks
+\defaultfontfeatures{Ligatures=TeX}
 \setmainfont{Arial}
 \setsansfont{Arial}
-\defaultfontfeatures{Mapping=tex-text} % To support LaTeX ``" quotes.
 
 % used to change date format
 \RequirePackage{datetime}
