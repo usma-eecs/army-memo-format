@@ -180,6 +180,10 @@
 
 \RequirePackage{ragged2e}
 \RaggedRight
+% \RaggedRight allows only 2em of stretch, so a paragraph ending in a long
+% unbreakable word (an email address, say) finds no acceptable break and runs
+% off the margin. \emergencystretch only applies to paragraphs that fail that way.
+\setlength{\emergencystretch}{3em}
 
 % AR 25-50 allows for hyphenation (just not across pages per AR 25-50 2-5-c-3)
 % and we want less hyphenation than more

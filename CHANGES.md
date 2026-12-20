@@ -6,6 +6,7 @@
 
 ### Changed
 - Fork (usma-eecs): Arial is required for body and letterhead, with no fallback; compiling fails if Arial is missing.
+- `\setlength{\emergencystretch}{3em}` so a paragraph ending in a long unbreakable word (such as an email address) no longer runs into the margin.
 
 ---
 
