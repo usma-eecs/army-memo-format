@@ -12,6 +12,7 @@
 - `\documentmark` under XeLaTeX: the top/bottom marking was drawn mid-page (and over body text); it is now placed from the `shipout/background` hook instead of a tikzpicture nested inside the `background` package, which is no longer loaded. The marking is now always regular weight (page 1 was accidentally bold).
 - XeLaTeX printed ``` ``quotes'' ``` as literal backticks: `\defaultfontfeatures` now precedes `\setmainfont`.
 - Pandoc template: Markdown tables no longer fail (`No counter 'none' defined`), code blocks get highlighting macros, and strikethrough uses `soul` instead of the class's superscript `\st`.
+- `make clean` no longer deletes the tracked seal PDFs.
 
 ---
 
