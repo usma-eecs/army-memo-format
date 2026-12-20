@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Fork (usma-eecs): Arial is required for body and letterhead, with no fallback; compiling fails if Arial is missing.
+
 ---
 
 ## [0.3.0] - 2026-03-29

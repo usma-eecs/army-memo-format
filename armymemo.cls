@@ -88,8 +88,10 @@
 % for font selection
 \RequirePackage{fontspec}
 \RequirePackage[english]{babel}
-% AR 25-50 allows command direction of font selection, defaulting to Times New Roman
-\setmainfont{Times New Roman}
+% AR 25-50 allows command direction of font selection. This fork requires Arial
+% for both body and letterhead, and fails to compile if Arial is not installed:
+% no substitute fonts. Override the body with \setmainfont{Times New Roman}.
+\setmainfont{Arial}
 \setsansfont{Arial}
 \defaultfontfeatures{Mapping=tex-text} % To support LaTeX ``" quotes.
 
