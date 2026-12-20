@@ -5,7 +5,18 @@ Provides a basic AR 25-50 memo in latex.
 ## Setup
 
 - Requires LuaLaTeX or XeLaTeX for font handling.
-- Linux: install Arial font ("preferred" by AR 25-50 1-17)
+- Arial is required for both the body and the letterhead.
+  There is no fallback: if Arial is not installed, compiling fails.
+  Upstream defaults the body to Times New Roman; to match it, put `\setmainfont{Times New Roman}` in the preamble.
+- Strikethrough in Markdown (`~~text~~`) uses the `soul` package.
+
+Arch Linux:
+
+```bash
+paru -S ttf-ms-fonts
+sudo pacman -S texlive-xetex texlive-luatex texlive-fontsrecommended texlive-plaingeneric texlive-binextra
+fc-match Arial
+```
 
 Debian:
 
@@ -17,7 +28,8 @@ fc-match Arial
 
 ## Usage
 
-See `main.tex` and `main.md`.
+See `main.tex` and `main.md`, and the memos in `examples/`.
+`make -C examples` rebuilds those and needs `latexmk` (Arch: `texlive-binextra`).
 
 If using Markdown, please follow the [Pandoc Markdown](https://pandoc.org/MANUAL.html#pandocs-markdown) standards.
 In particular, it is important that lists use `#.` to denote each item to avoid overriding the Army memorandum template Latex styling for lists.
@@ -25,10 +37,46 @@ In particular, it is important that lists use `#.` to denote each item to avoid 
 A minimum set of declarations are required for the office-symbol, subject, signature block, etc.
 After these options, within `\begin{document}` ... `\end{document}`, the structure is based on an `enumerate` list.
 
+The basic structure looks like:
+
+```latex
+\documentclass{armymemo}
+
+\address{Organizational Name/Title}
+\address{Standardized Street Address}
+\address{CITY, STATE~~12345-1234}
+% AR 25-50 (10OCT2020) 5-10.b requires two spaces between state and zip.
+% this can be either ` \ ` to add two spaces, or `~~` to use two non-breaking spaces.
+
+\author{John W. Smith}\rank{CPT}\branch{CY}\title{S-3}            % optional
+\officesymbol{ABC-DEF-GH}
+\suspensedate{12 April 2019}                                      % optional
+\signaturedate{10 April 2019}
+\memoline{MEMORANDUM FOR RECORD}
+\documentmark{UNCLASSIFIED//FOR OFFICIAL USE ONLY (EXAMPLE ONLY)} % optional
+\subject{(U) The creation of memos using \LaTeX}                 % prints as "SUBJECT:  (U) ..."
+\authority{BY ORDER OF THE COMMANDER}                             % optional
+
+\begin{document}
+
+\begin{enumerate}
+\item This memo is a demo.
+\item This item contains sub items.
+  \begin{enumerate}
+  \item Thing one.
+  \item Thing two.
+  \end{enumerate}
+\item Point of contact is the undersigned.
+\end{enumerate}
+
+\end{document}
+```
+
 ## Compile
 
-Currently the `Makefile` compiles the `main.md` to `out.pdf`.
-TODO: build a more useful `Makefile`.
+`make` builds `out.pdf` from `main.md` and `main.pdf` from `main.tex`.
+Choose the engine with `make ENGINE=lualatex` (the default is `xelatex`).
+`make clean` removes only those build products.
 
 ### LaTeX
 
