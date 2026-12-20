@@ -1,8 +1,8 @@
 % Army memo class
 
-% George Allen base64(Z2xhbGxlbjAx) AT base64(Z21haWwuY29t)
+% https://github.com/glallen01/army-memorandum-class
 
-\ProvidesClass{armymemo}[2019/03/10 0.2.1 Army Memorandum Class]
+\ProvidesClass{armymemo}[2026/03/29 0.3.0 Army Memorandum Class]
 \NeedsTeXFormat{LaTeX2e}
 
 \LoadClass[
@@ -12,14 +12,13 @@
   DIV=15
 ]{scrartcl}
 
-
 \AtBeginDocument{%
   \ifstrempty{\am@documentmark}{}{%
     \backgroundsetup{opacity=1, scale=1, angle=0,contents={\am@classmark{\am@documentmark}}}\BgThispage
   }
   \am@putlogo%
   \dodheader%
-  \vspace*{2\baselineskip}
+  \vspace*{1\baselineskip}
 }
 
 % \typeout{===========>}\show\@enddocumenthook
@@ -29,15 +28,20 @@
   \setlength{\parskip}{0pt}
   \vspace*{\baselineskip}
   \noindent\am@authorityline\\
-  \vspace*{4\baselineskip}
+  \vspace*{4\baselineskip}%
   \begin{tikzpicture}[overlay]
     %% to draw a grid for debugging
     % \draw[style=help lines] (0,0) grid (15,5);
     \node [align=left, anchor=west, inner sep=0, outer sep=0] at (0.5\textwidth,-10pt){% TODO BUG - why a 10pt offset? I don't know.
-      {\MakeUppercase \am@author}\\ 
+      {\MakeUppercase \am@author}\\
       \am@rank, \am@branch\\
       \am@title
     };
+    \ifbool{am@digsig}{%
+      \node [align=left, anchor=south west, inner sep=0, outer sep=0] at (0.5\textwidth,\baselineskip){%
+        \begin{Form}\digsigfield{3in}{3\baselineskip}{signature}\end{Form}%
+      };
+    }{}
   \end{tikzpicture}%
   \am@encls%
   \am@distro%
@@ -84,8 +88,8 @@
 % for font selection
 \RequirePackage{fontspec}
 \RequirePackage[english]{babel}
-% AR 25-50 recommends Arial as of 17 May 2013.  1-17b
-\setmainfont{Arial}
+% AR 25-50 allows command direction of font selection, defaulting to Times New Roman
+\setmainfont{Times New Roman}
 \setsansfont{Arial}
 \defaultfontfeatures{Mapping=tex-text} % To support LaTeX ``" quotes.
 
@@ -144,6 +148,8 @@
 
 
 % process class options
+\newbool{am@digsig}
+\DeclareOption{digsig}{\booltrue{am@digsig}}
 \DeclareOption*{\PassOptionsToClass{\CurrentOption}{scrartcl}}
 \ProcessOptions\relax
 
@@ -163,17 +169,20 @@
 % \RaggedRight is a bit more compact, but allows lots of hyphens
 % reduce hyphens with a combination of \hypenpenalty and microtype
 \RequirePackage{microtype}
+% TODO: disable if using xelatex
 
 % do I need this later? https://tex.stackexchange.com/a/64615
 \usepackage[colorlinks=true,urlcolor=blue,citecolor=blue,breaklinks=true]{hyperref}
+\ifbool{am@digsig}{\RequirePackage{digsig}}{}
 \urlstyle{same}
 
 \RequirePackage{ragged2e}
 \RaggedRight
 
-% AR 25-50 allows for hyphenation (just not across pages, which LaTeX won't do
-% anyway) we just want less hyphenation than more
+% AR 25-50 allows for hyphenation (just not across pages per AR 25-50 2-5-c-3)
+% and we want less hyphenation than more
 \hyphenpenalty=5000
+\brokenpenalty=10000
 % \RequirePackage[none]{hyphenat}
 % https://tex.stackexchange.com/a/134318
 % https://tex.stackexchange.com/a/249335
@@ -228,7 +237,7 @@
 % header info
 \newcommand{\signaturedate}[1]{\def \am@signaturedate{#1}}\signaturedate{}
 \signaturedate{\am@MissingRequiredArgWarning{signaturedate}{DRAFT}}
-\newcommand{\suspensedate}[1]{\def\am@suspensedate{\ifstrempty{#1}{}{S: #1}}}\suspensedate{}
+\newcommand{\suspensedate}[1]{\def\am@suspensedate{\ifstrempty{#1}{}{\textbf{S: #1}}}}\suspensedate{}
 \newcommand{\officesymbol}[1]{\def \am@officesymbol{#1}}
 \officesymbol{\am@MissingRequiredArgError{officesymbol}{OFFICE SYMBOL}}
 % allow replacing the logo
@@ -263,10 +272,19 @@
 \newcounter{am@memothru@count}
 \newcommand{\multimemothru}[1]{\stepcounter{am@memothru@count}\listadd{\am@list@memothru}{#1}}
 \newcommand{\am@do@memothru}[1]{\noindent{}\hangindent=0.25in{}#1\\}
+\newcounter{am@memofor@count}
+\newcommand{\multimemofor}[1]{\stepcounter{am@memofor@count}\listadd{\am@list@memofor}{#1}}
+\newcommand{\am@do@memofor}[1]{\noindent{}\hangindent=0.25in{}#1\\}
+
 \newcommand{\am@memoline}{%
   % if there is nothing specified, add "memorandum for record"
   \ifnumcomp{\value{am@memoline@count}}{=}{0}{%
-    \ifnumcomp{\value{am@memothru@count}}{=}{0}{\mfr}{}}{}
+    \ifnumcomp{\value{am@memothru@count}}{=}{0}{
+      \ifnumcomp{\value{am@memofor@count}}{=}{0}{
+        \mfr
+      }{}
+    }{}
+  }{}
   % otherwise, skip a space and begin
   \vspace{\baselineskip}
   % if there are multimemothru lines:
@@ -277,15 +295,31 @@
     % loop through the thru lines with hanging indent
     \forlistloop{\am@do@memothru}{\am@list@memothru}}
   {}
-  % after dealing with special cases, add the other lines from \addmemoline or \memoline
-  % these lines must begin with any labels such as "MEMORANDUM FOR" or "MEMORANDUM THRU" or "FOR"
-  \forlistloop{\am@domemoline}{\am@list@memolines}
+  \ifnumcomp{\value{am@memofor@count}}{>}{0}{
+    \ifnumcomp{\value{am@memothru@count}}{>}{0}{%
+      \vspace{\baselineskip}
+      FOR\\ % if there is a thru, it should just be for, not memorandum for
+      \vspace{\baselineskip}
+    }{%
+      \vspace{\baselineskip}
+      MEMORANDUM FOR\\ % if there is no thru
+      \vspace{\baselineskip}
+    }
+    \forlistloop{\am@do@memofor}{\am@list@memofor}}
+  {}
+  \ifnumcomp{\value{am@memoline@count}}{>}{0}{
+    % after dealing with special cases, add the other lines from \addmemoline or \memoline
+    % these lines must begin with any labels such as "MEMORANDUM FOR" or "MEMORANDUM THRU" or "FOR"
+    % allow for possibility of no multi lines.
+    \forlistloop{\am@domemoline}{\am@list@memolines}
+  }
+  {}
 }
 
 
 %%%%% ----------------------------------------------------------------
 
-\renewcommand{\subject}[1]{\def\am@subject{SUBJECT: #1}}
+\renewcommand{\subject}[1]{\def\am@subject{SUBJECT:~~#1}}
 \subject{\am@MissingRequiredArgWarning{subject}{DRAFT}}
 
 % top and bottom of page classification markings
@@ -304,24 +338,33 @@
 
 
 % add enclosures along with a total count
+% use \enclsnocount to print "Encls" without a numeric count (AR 25-50 Figure 4-4)
 \newcommand{\am@do@encl}[1]{\item #1 }
 \newcounter{am@encl@count}
+\newbool{am@encls@nocount}
+\newcommand{\enclsnocount}{\booltrue{am@encls@nocount}}
 \newcommand{\addencl}[1]{\stepcounter{am@encl@count}\listadd{\am@list@encls}{#1}}
 \newcommand{\am@encls}{%
   \ifnumcomp{\value{am@encl@count}}{=}{0}{%
   }{%
-    \ifnumcomp{\value{am@encl@count}}{=}{1}{%
-      \noindent{}Encl%
-      \begin{enumerate}[topsep=0pt,itemsep=0pt,parsep=0pt,itemindent=0pt,align=left,label={}]
-        \forlistloop{\am@do@encl}{\am@list@encls}
-      \end{enumerate}
-      \vspace{\baselineskip}
-    }{}%
-    \ifnumcomp{\value{am@encl@count}}{>}{2}{%
-      \noindent\theam@encl@count{} Encls%
+    \ifbool{am@encls@nocount}{%
+      \noindent{}Encls%
       \begin{enumerate}[topsep=0pt,itemsep=0pt,parsep=0pt,leftmargin=16pt,itemindent=0pt,align=left,label={\arabic*.}]
         \forlistloop{\am@do@encl}{\am@list@encls}
-      \end{enumerate}}{}
+      \end{enumerate}
+    }{%
+      \ifnumcomp{\value{am@encl@count}}{=}{1}{%
+        \noindent{}Encl%
+        \begin{enumerate}[topsep=0pt,itemsep=0pt,parsep=0pt,itemindent=0pt,align=left,label={}]
+          \forlistloop{\am@do@encl}{\am@list@encls}
+        \end{enumerate}
+      }{%
+        \noindent\theam@encl@count{} Encls%
+        \begin{enumerate}[topsep=0pt,itemsep=0pt,parsep=0pt,leftmargin=16pt,itemindent=0pt,align=left,label={\arabic*.}]
+          \forlistloop{\am@do@encl}{\am@list@encls}
+        \end{enumerate}%
+      }%
+    }%
   }
 }
 
@@ -379,7 +422,7 @@
   \ifnumcomp{\value{am@address@count}}{<}{2}{
     \address{Organizational Name/Title}
 	 \address{Standardized Street Address}
-	 \address{City, State, 12345-1234}
+	 \address{City, State~~12345-1234}
   }{}
   \thispagestyle{plain}%
   \begin{tikzpicture}[remember picture, overlay]%
@@ -399,6 +442,6 @@
   \noindent\am@officesymbol\hspace*{\fill}\am@signaturedate\\
   \am@memoline
   \vspace{\baselineskip}
-  \noindent\am@subject\\
+  \noindent\am@subject
+  \par
 }
-
