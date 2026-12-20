@@ -8,6 +8,9 @@
 - Fork (usma-eecs): Arial is required for body and letterhead, with no fallback; compiling fails if Arial is missing.
 - `\setlength{\emergencystretch}{3em}` so a paragraph ending in a long unbreakable word (such as an email address) no longer runs into the margin.
 
+### Fixed
+- `\documentmark` under XeLaTeX: the top/bottom marking was drawn mid-page (and over body text); it is now placed from the `shipout/background` hook instead of a tikzpicture nested inside the `background` package, which is no longer loaded. The marking is now always regular weight (page 1 was accidentally bold).
+
 ---
 
 ## [0.3.0] - 2026-03-29

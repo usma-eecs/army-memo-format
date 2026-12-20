@@ -14,7 +14,7 @@
 
 \AtBeginDocument{%
   \ifstrempty{\am@documentmark}{}{%
-    \backgroundsetup{opacity=1, scale=1, angle=0,contents={\am@classmark{\am@documentmark}}}\BgThispage
+    \AddToHook{shipout/background}{\am@classmark{\am@documentmark}}%
   }
   \am@putlogo%
   \dodheader%
@@ -105,8 +105,6 @@
 \RequirePackage[dvipsnames]{xcolor}
 % required for graphics placement
 \RequirePackage{tikz}
-% for overlay of classification markings without affecting layout
-\RequirePackage[pages=all,color=black]{background}
 % required to enable high-depth nested lists, and custom numbering
 \RequirePackage{enumitem}
 \setlist{topsep=0pt,itemsep=0pt,parsep=0pt}
@@ -401,11 +399,14 @@
 
 
 
+% top and bottom markings on every page, drawn at shipout from the page's top-left
+% corner. (The background package nested this in its own tikzpicture, which
+% XeLaTeX placed mid-page.) Plain coordinates need no extra LaTeX pass.
 \newcommand{\am@classmark}[1]{%
-  \begin{tikzpicture}[remember picture, overlay]
-    \node[align=center,anchor=north,yshift=-24pt] at (current page.north) {#1};
-    \node[align=center,anchor=south,yshift=36pt] at (current page.south) {#1};
-  \end{tikzpicture}
+  \put(0,0){\begin{tikzpicture}[overlay]
+    \node[align=center,anchor=north,yshift=-24pt] at (0.5\paperwidth,0) {\normalfont#1};
+    \node[align=center,anchor=south,yshift=36pt] at (0.5\paperwidth,-\paperheight) {\normalfont#1};
+  \end{tikzpicture}}%
 }
 
 \newcommand{\am@putlogo}{%
