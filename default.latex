@@ -1,7 +1,6 @@
-\providecommand{\tightlist}{}%
-	  % \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\tightlist}{}
 
-\documentclass{armymemo}
+\documentclass$if(digsig)$[digsig]$endif${armymemo}
 $if(highlighting-macros)$
 
 % syntax highlighting for code blocks
@@ -14,29 +13,84 @@ $if(tables)$
 \newcounter{none}
 \makeatother
 $endif$
+$if(graphics)$
+
+% pandoc wraps images in this, to fit them to the page
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{%
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi
+}
+\def\fps@figure{htbp}
+\makeatother
+$endif$
 $if(strikeout)$
 
-% pandoc writes strikeout as \st{}, which armymemo defines as a superscript "st".
-% Only documents that use ~~strikeout~~ replace it.
+% pandoc writes strikeout as \st{}; without soul, armymemo would make that a
+% superscript "st".
 \makeatletter
 \newcommand{\am@plainst}[1]{#1}
-\IfFileExists{soul.sty}{\let\st\relax\usepackage{soul}}{%
+\IfFileExists{soul.sty}{\usepackage{soul}}{%
   \IfFileExists{ulem.sty}{\usepackage[normalem]{ulem}\let\st\sout}{%
     \typeout{armymemo: neither soul nor ulem is installed, strikeout will print as plain text}%
     \let\st\am@plainst}}
 \makeatother
 $endif$
 
+$if(logo)$
+\logo{$logo$}
+$endif$
+$if(department)$
+\department{$department$}
+$endif$
 \address{$address1$}
 \address{$address2$}
 \address{$address3$}
 
 \author{$author$}\rank{$rank$}\branch{$branch$}$if(title)$\title{$title$}$endif$
-\officesymbol{$officesymbol$}
-$if(suspensedate)$\suspensedate{$suspensedate$}$endif$
+$if(officesymbol)$\officesymbol{$officesymbol$}$endif$
+$if(recordnumber)$\recordnumber{$recordnumber$}
+$endif$$if(documentmark)$\documentmark{$documentmark$}
+$endif$$if(authority)$\authority{$authority$}
+$endif$$for(suspensedate)$\suspensedate{$suspensedate$}$endfor$
 \signaturedate{$if(signaturedate)$$signaturedate$$else$\today$endif$}
-\memoline{$if(memoline)$$memoline$$else$MEMORANDUM FOR RECORD$endif$}
-\subject{$subject$}
+$for(thru)$
+\multimemothru{$thru$}
+$endfor$
+$for(memofor)$
+\multimemofor{$memofor$}
+$endfor$
+$if(memoline)$
+\memoline{$memoline$}
+$endif$
+$if(subject)$\subject{$subject$}$endif$
+$if(oneparagraph)$
+\oneparagraph
+$endif$
+$for(encls)$
+\addencl{$encls$}
+$endfor$
+$if(enclsnocount)$
+\enclsnocount
+$endif$
+$for(distro)$
+\adddistro{$distro$}
+$endfor$
+$if(distronextpage)$
+\distronextpage
+$endif$
+$for(cf)$
+\addcf{$cf$}
+$endfor$
+$if(cfwithoutencls)$
+\cfwithoutencls
+$endif$
 
 \begin{document}
 $body$

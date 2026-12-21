@@ -1,22 +1,21 @@
 SRC=$(wildcard *.tex)
 MAKEFLAGS=-j
 
-.PHONY: clean proper check force
+.PHONY: all clean proper check
 
-all: $(SRC:.tex=.pdf) force ../armymemo.cls
+all: $(SRC:.tex=.pdf) main.pdf full.pdf
 
-%.pdf: %.tex
-	if [ -x ../latexrun ]; then ../latexrun --latex-cmd lualatex -W no-overfull --color always "$<"; else latexmk -lualatex "$<"; fi
+%.pdf: %.tex ../armymemo.cls
+	latexmk -lualatex "$<"
 
-# https://github.com/aclements/latexrun
+# Markdown examples: the minimal memo is ../main.md, full.md uses every field
+PANDOC = pandoc --pdf-engine=xelatex --template=../default.latex
 
-# convert -thumbnail x400 -background white -alpha remove -density 300 example.pdf example.png
-# convert -thumbnail x400 -background white -alpha remove -density 150 example.pdf example.png
-# convert -thumbnail x400 -background white -alpha remove -density 150 -trim example.pdf example.png
-# convert           \\n   -verbose       \\n   -density 150   \\n   -trim          \\nexample.pdf \\n-resize 50% -quality 100 \\n-flatten \\n-sharpen 0x1.0 \\nexample.png
-# convert           \\n   -verbose       \\n   -density 150   \\n   -trim          \\nexample.pdf \\n-quality 100 \\n-flatten \\n-sharpen 0x1.0 \\nexample.png
-# convert -density 300 -trim example.pdf -quality 100 example.png
+main.pdf: ../main.md ../default.latex ../armymemo.cls
+	$(PANDOC) -o $@ $<
 
+full.pdf: full.md ../default.latex ../armymemo.cls
+	$(PANDOC) -o $@ $<
 
 check: ../armymemo.cls
 	chktex ../armymemo.cls
@@ -24,6 +23,8 @@ check: ../armymemo.cls
 clean:
 	-rm -f \
 		example*.pdf \
+		main.pdf \
+		full.pdf \
 		*-blx.bib \
 		*.aux \
 		*.bbl \

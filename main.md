@@ -1,11 +1,12 @@
 ---
 address1: 'United States Military Academy'
 address2: 'Electrical Engineering and Computer Science'
-address3: 'West Point, NY 10996'
+address3: 'West Point, NY\ \ 10996-1905'
 author: 'INSERT NAME HERE'
 rank: 'RANK'
 branch: 'BRANCH'
 officesymbol: 'MADN-EC'
+# recordnumber: '25-50a'  # optional ARIMS record number
 subject: 'AR25-50 Memos with \LaTeX, Markdown, and Pandoc'
 ---
 
