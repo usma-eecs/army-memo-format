@@ -1,4 +1,7 @@
 *.pdf
+!/DODb1.pdf
+!/DOW-Seal-BW.pdf
+!/examples/*.pdf
 
 # Created by https://www.gitignore.io/api/latex
 # Edit at https://www.gitignore.io/?templates=latex

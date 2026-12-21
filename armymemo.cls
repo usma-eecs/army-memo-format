@@ -1,71 +1,86 @@
 % Army memo class
 
-% George Allen base64(Z2xhbGxlbjAx) AT base64(Z21haWwuY29t)
+% https://github.com/glallen01/army-memorandum-class
 
-\ProvidesClass{armymemo}[2019/03/10 0.2.1 Army Memorandum Class]
+\ProvidesClass{armymemo}[2026/03/29 0.3.0 Army Memorandum Class]
 \NeedsTeXFormat{LaTeX2e}
 
-\LoadClass[
-  12pt,
-  oneside,
-  headings=small,
-  DIV=15
-]{scrartcl}
+\RequirePackage{etoolbox}
 
+% options: digsig adds a signature field; any other goes to scrartcl, after the
+% defaults, so [11pt] works
+\newbool{am@digsig}
+\DeclareOption{digsig}{\booltrue{am@digsig}}
+\DeclareOption*{\PassOptionsToClass{\CurrentOption}{scrartcl}}
+\PassOptionsToClass{12pt,oneside,headings=small,DIV=15}{scrartcl}
+\ProcessOptions\relax
+\LoadClass{scrartcl}
+
+% Lists of addressees, enclosures and so on:
+% \am@newlist{name}, \am@addto{name}{item} (blank items are ignored),
+% \am@ifany{name}{true}{false}, \am@each{name}{\handler}
+\newcommand{\am@newlist}[1]{\newcounter{am@#1@count}\csdef{am@list@#1}{}}
+\newcommand{\am@addto}[2]{\ifblank{#2}{}{%
+  \stepcounter{am@#1@count}\listcsadd{am@list@#1}{#2}}}
+\newcommand{\am@ifany}[1]{\ifnumcomp{\value{am@#1@count}}{>}{0}}
+\newcommand{\am@ifone}[1]{\ifnumcomp{\value{am@#1@count}}{=}{1}}
+\newcommand{\am@each}[2]{\forlistcsloop{#2}{am@list@#1}}
 
 \AtBeginDocument{%
-  \ifstrempty{\am@documentmark}{}{%
-    \backgroundsetup{opacity=1, scale=1, angle=0,contents={\am@classmark{\am@documentmark}}}\BgThispage
+  \am@ordinals%
+  \am@pdfmetadata%
+  \ifdefempty{\am@documentmark}{}{%
+    \AddToHook{shipout/background}{\am@classmark{\am@documentmark}}%
   }
+  \am@sentencespacing%
   \am@putlogo%
   \dodheader%
-  \vspace*{2\baselineskip}
+  \vspace*{1\baselineskip}
+  \am@plainlinebreaks%
+}
+% \RaggedRight makes \\ end the paragraph, which defeats the widow and club
+% penalties (AR 25-50 2-5c(1)); this makes \\ an ordinary line break again.
+\newcommand{\am@plainlinebreaks}{%
+  \let\\\@normalcr
+  \let\@gnewline\@raggedtwoe@saved@gnewline
 }
 
-% \typeout{===========>}\show\@enddocumenthook
-% https://tex.stackexchange.com/a/212214
-% BUG: something is messing with this, so for now moving it to the top
-\AtEndDocument{%
-  \setlength{\parskip}{0pt}
-  \vspace*{\baselineskip}
-  \noindent\am@authorityline\\
-  \vspace*{4\baselineskip}
-  \begin{tikzpicture}[overlay]
-    %% to draw a grid for debugging
-    % \draw[style=help lines] (0,0) grid (15,5);
-    \node [align=left, anchor=west, inner sep=0, outer sep=0] at (0.5\textwidth,-10pt){% TODO BUG - why a 10pt offset? I don't know.
-      {\MakeUppercase \am@author}\\ 
-      \am@rank, \am@branch\\
-      \am@title
-    };
-  \end{tikzpicture}%
-  \am@encls%
+% The closing: authority line, signature block and enclosures never separate from
+% each other or from the last lines of the text (AR 25-50 2-5c(4)).
+\AtEndDocument{\am@closing}
+\newcommand{\am@closing}{%
+  \par
+  \setlength{\parskip}{0pt}%
+  \ifdefempty{\am@authorityline}{}{%
+    \nobreak\vskip\baselineskip
+    \noindent\strut\am@authorityline\par}%
+  % signature block on the fifth line below the authority line or text (6-4b)
+  \nobreak\vskip4\baselineskip
+  \noindent
+  \parbox[t]{0.5\textwidth-0.25in}{\am@closingpar\am@encls}%
+  \hspace{0.25in}%
+  \parbox[t]{0.5\textwidth}{\am@closingpar\am@signature}\par
   \am@distro%
   \am@cf%
-%
-%   % since minipages can't break, and this may happen near the bottom of a page,
-%   % only encls and signature block go in the first mini-page
-%   \begin{minipage}[t]{0.49\textwidth}
-%     \am@encls
-%   \end{minipage}
-%   % signatureblock
-% %  % \begin{minipage}[t]{0.49\textwidth}
-%   %   % consider changing this to an \addtosig{}
-%   %   % \am@author\\ 
-%   %   % \am@rank, \am@branch\\
-%   %   % \am@title
-% %  % \end{minipage}
-%   % \filbreak % if a break must happen, do it here, rather than orphaning the signature
-%   % spacing issues w/ minipage: https://tex.stackexchange.com/q/349178/6648
-%   % TODO: figure out continuations of Distro and CF across pagebreaks
-%   \begin{minipage}[t]{0.49\textwidth}\am@distro\end{minipage}%
-%   \begin{minipage}[t]{0.49\textwidth}\ \end{minipage}
-%   \begin{minipage}[t]{0.49\textwidth}\am@cf\end{minipage}%
-%   \begin{minipage}[t]{0.49\textwidth}\ \end{minipage}
+  \ifbool{am@distro@nextpage}{\clearpage\am@distrolist}{}%
 }
+\newcommand{\am@closingpar}{%
+  \RaggedRight\am@plainlinebreaks
+  \setlength{\parskip}{0pt}\setlength{\parindent}{0pt}\hyphenpenalty=10000 }
 
-
-
+% name; grade and branch, if any (civilians have neither, 6-4c); title, with
+% continuation lines indented 1/4 inch
+\newcommand{\am@signature}{%
+  \ifbool{am@digsig}{%
+    \raisebox{\baselineskip}[0pt][0pt]{\rlap{%
+      \begin{Form}\am@digsigfield{3in}{3\baselineskip}{signature}\end{Form}}}%
+  }{}%
+  \strut\ifdefempty{\am@author}{\am@MissingRequiredArgWarning{author}{NAME}}{%
+    \MakeUppercase \am@author}\strut\par
+  \ifdefempty{\am@rank}{\ifdefempty{\am@branch}{}{\strut\am@branch\strut\par}}{%
+    \strut\am@rank\ifdefempty{\am@branch}{}{, \am@branch}\strut\par}%
+  \ifdefempty{\am@title}{}{\hangindent=0.25in\hangafter=1 \strut\am@title\strut\par}%
+}
 
 % Setting penalties for widows and orphans: broken paragraphs with only one line
 % at the top or bottom of the page. This messes up other formatting leaving lots
@@ -73,42 +88,40 @@
 %% http://www.tex.ac.uk/cgi-bin/texfaq2html?label=widows
 \widowpenalty=10000
 \clubpenalty=10000
+% lists restore \clubpenalty from this
+\@clubpenalty=10000
 
-% required for conditionals (already implied)
-\RequirePackage{etoolbox}
-% Setup fonts:
-\RequirePackage[utf8]{inputenc}
 % allow automatic quote expansion
 \RequirePackage{csquotes}
 \MakeOuterQuote{"}
+% but keep straight quotes in code
+\NewCommandCopy{\am@texttt}{\texttt}
+\DeclareRobustCommand{\texttt}[1]{\begingroup\VerbatimQuotes\am@texttt{#1}\endgroup}
 % for font selection
 \RequirePackage{fontspec}
 \RequirePackage[english]{babel}
-% AR 25-50 recommends Arial as of 17 May 2013.  1-17b
+% AR 25-50 allows command direction of font selection. This fork requires Arial
+% for both body and letterhead, and fails to compile if Arial is not installed:
+% no substitute fonts. Override the body with \setmainfont{Times New Roman}.
+%
+% \defaultfontfeatures must come before \setmainfont, or XeLaTeX prints ``quotes''
+% as literal backticks.
+\defaultfontfeatures{Ligatures=TeX}
 \setmainfont{Arial}
 \setsansfont{Arial}
-\defaultfontfeatures{Mapping=tex-text} % To support LaTeX ``" quotes.
 
 % used to change date format
 \RequirePackage{datetime}
-\newdateformat{mildate}{\twodigit\THEDAY\ \monthname[\THEMONTH] \THEYEAR}
+\newdateformat{mildate}{\THEDAY\ \monthname[\THEMONTH] \THEYEAR}
 \mildate
 % for logo and other includes
 \RequirePackage{graphicx}
-% for future use of colors in classification markings
+% marks missing required fields in red
 \RequirePackage[dvipsnames]{xcolor}
 % required for graphics placement
 \RequirePackage{tikz}
-% for overlay of classification markings without affecting layout
-\RequirePackage[pages=all,color=black]{background}
-% required to enable high-depth nested lists, and custom numbering
+% for custom paragraph numbering and indents
 \RequirePackage{enumitem}
-\setlist{topsep=0pt,itemsep=0pt,parsep=0pt}
-\renewlist{enumerate}{enumerate}{9}
-\setlistdepth{9}
-% required for \setstretch used in header
-\RequirePackage{setspace}
-
 
 
 % for margins
@@ -125,8 +138,7 @@
   ,includefoot
   ,footskip=3\baselineskip
   ,footnotesep=\baselineskip
-  % assume two lines for headers
-  % TODO: test with longer subject lines, assuming it will break
+  % office symbol and a one-line subject; \am@headextra adds to this for longer ones
   ,headheight=2\baselineskip
   ,headsep=2\baselineskip
   ]{geometry}
@@ -137,81 +149,128 @@
 \RequirePackage{scrlayer-scrpage}
 \setlength{\footheight}{2\baselineskip}
 \clearpairofpagestyles%
-\lohead[]{\am@officesymbol\hspace*{\fill}\\\am@subject}
+\lohead[]{\RaggedRight\am@noaddresshyphens\am@officeline\hspace*{\fill}\\\am@subject}
 \cofoot[]{\thepage}
 \pagestyle{scrheadings}
-\setkomafont{pagehead}{\sffamily\upshape}
+\setkomafont{pagehead}{\normalfont}
+\setkomafont{pagefoot}{\normalfont}
 
+% Keep the office symbol 1 inch from the top (AR 25-50 2-5a) when the office symbol
+% or subject needs more than one line: grow the header downward, into the text area.
+\newlength{\am@headextra}
+\AtEndPreamble{%
+  \begingroup
+    \let\am@MissingRequiredArgError\@gobbletwo
+    \let\am@MissingRequiredArgWarning\@gobbletwo
+    \everypar{}% allow typesetting this box before \begin{document}
+    \normalfont\normalsize
+    \setbox\z@=\vbox{\hsize=6.5in \RaggedRight\usekomafont{pagehead}%
+      \am@noaddresshyphens
+      \noindent\am@officeline\par \@tempcnta=\prevgraf
+      \noindent\am@subject\par \advance\@tempcnta by \prevgraf
+      \global\am@headextra=\@tempcnta\baselineskip
+      \global\advance\am@headextra by -2\baselineskip}%
+  \endgroup
+  \ifdim\am@headextra>\z@
+    \geometry{headheight=2\baselineskip+\am@headextra}%
+  \else
+    \setlength{\am@headextra}{0pt}%
+  \fi
+}
 
-% process class options
-\DeclareOption*{\PassOptionsToClass{\CurrentOption}{scrartcl}}
-\ProcessOptions\relax
-
-% TODO probably not needed ?
-%---------------------------
-% \RequirePackage{hanging}
-
-% \RequirePackage[normalem]{ulem}
 
 % we don't always do tables, but when we do:
 \RequirePackage{booktabs}
 \RequirePackage{longtable}
-% for additional paragraph column types in tables
+% for the column types that Markdown tables use
 \RequirePackage{array}
-\newcolumntype{L}[1]{>{\raggedright\let\newline\\\arraybackslash\hspace{0pt}}p{#1}}
 
 % \RaggedRight is a bit more compact, but allows lots of hyphens
 % reduce hyphens with a combination of \hypenpenalty and microtype
 \RequirePackage{microtype}
 
-% do I need this later? https://tex.stackexchange.com/a/64615
-\usepackage[colorlinks=true,urlcolor=blue,citecolor=blue,breaklinks=true]{hyperref}
+% links stay clickable but print in black (AR 25-50 1-20)
+\RequirePackage[hidelinks,breaklinks=true]{hyperref}
+\ifbool{am@digsig}{\RequirePackage{digsig}}{}
+% \am@digsigfield{width}{height}{name}: digsig.sty has no XeTeX support (it only logs
+% a warning), so there the field is written the way hyperref writes its text fields
+\newcommand{\am@digsigfield}{\digsigfield}
+\ifdefined\XeTeXversion
+  \renewcommand{\am@digsigfield}[3]{%
+    \begingroup
+    \pdfstringdef\Fld@name{#3}%
+    \def\Fld@align{1}\Fld@hiddenfalse \let\Fld@calculate@code\@empty
+    \setbox\pdfm@box=\hbox{\vrule width\z@ height#2\kern#1}%
+    \HyField@AdvanceAnnotCount
+    \leavevmode
+    \@pdfm@mark{ann @sig\HyField@TheAnnotCount\space
+      \dvipdfm@setdim << /Type /Annot \PDFFormExtension@Signature >>}%
+    \unhbox\pdfm@box
+    \HyField@AddToFields{sig}%
+    \endgroup}
+\fi
 \urlstyle{same}
 
 \RequirePackage{ragged2e}
 \RaggedRight
+% \RaggedRight allows only 2em of stretch, so a paragraph ending in a long
+% unbreakable word (an email address, say) finds no acceptable break and runs
+% off the margin. \emergencystretch only applies to paragraphs that fail that way.
+\setlength{\emergencystretch}{3em}
 
-% AR 25-50 allows for hyphenation (just not across pages, which LaTeX won't do
-% anyway) we just want less hyphenation than more
+% AR 25-50 allows for hyphenation (just not across pages per AR 25-50 2-5-c-3)
+% and we want less hyphenation than more
 \hyphenpenalty=5000
-% \RequirePackage[none]{hyphenat}
-% https://tex.stackexchange.com/a/134318
-% https://tex.stackexchange.com/a/249335
-% https://tex.stackexchange.com/a/134342
-% https://tex.stackexchange.com/a/291688
-% TODO - experiment with the lengths until the effect works
-% \RaggedRightRightskip doesn't have the intended effect on lists, apparently:
-% \setlength\RaggedRightRightskip{\z@ plus 0.02\hsize} % from tufte
-% \setlength\RaggedRightRightskip{1pt plus 4em minus 1pt} % default is: 0pt plus 2em
-
-
-
-
-\setlist{topsep=0pt,itemsep=0pt,parsep=\baselineskip,partopsep=0pt}
+\brokenpenalty=10000
+% (a later \setlist{...} replaces these settings, so keep them together)
+\setlist{topsep=0pt,itemsep=0pt,parsep=\baselineskip,partopsep=0pt,endpenalty=10000}
 %% from https://github.com/jschaf/army-memos/blob/master/src/memorandum-for-record.tex
 \renewcommand{\theenumi}{\arabic{enumi}}\renewcommand{\labelenumi}{\theenumi.}
 \renewcommand{\theenumii}{\alph{enumii}}\renewcommand{\labelenumii}{\theenumii.}
 \renewcommand{\theenumiii}{\arabic{enumiii}}\renewcommand{\labelenumiii}{(\theenumiii)}
 \renewcommand{\theenumiv}{\alph{enumiv}}\renewcommand{\labelenumiv}{(\theenumiv)}
-% these \setlist provide the layout for each indentation level
-% the after={} on level[1] prevents orphaned signature-blocks without the preceding final paragraph.
-\setlist[1]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=16pt,align=left,
-  after={\nopagebreak\@nobreaktrue}}
-\setlist[2]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=0.5in,align=left}
-\setlist[3]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=0.75in,align=left}
-\setlist[4]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=0.75in,align=left}
-%% TODO - change to an option - uncomment to go deeper
-% \renewcommand{\theenumv}{\arabic{enumv}}\renewcommand{\labelenumv}{(\theenumv)}
-% \renewcommand{\theenumvi}{\alph{enumivi}}\renewcommand{\labelenumvi}{(\theenumvi)}
-% \setlist[5]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=1.00in,align=left}
-% \setlist[6]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=1.25in,align=left}
+% Labels: a. at 1/4 inch, (1) and (a) at 1/2 inch (AR 25-50 fig 2-1), with 1/4 inch
+% after the parenthesis (1-39b(10)). A zero labelwidth lets labelsep start at the
+% end of the label.
+% endpenalty keeps the signature block with the last paragraph at any list level;
+% page breaks before the next \item are still allowed.
+\newcommand{\am@subparalayout}[1]{%
+  \setlist[#1]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=\dimexpr0.25in+16pt\relax,align=left}}
+\newcommand{\am@parenlayout}[1]{%
+  \setlist[#1]{labelwidth=0pt,labelsep=0.25in,leftmargin=0pt,itemindent=0.75in,align=left}}
+\setlist[1]{labelwidth=12pt,labelsep=4pt,leftmargin=0pt,itemindent=16pt,align=left}
+\am@subparalayout{2}
+\am@parenlayout{3}
+\am@parenlayout{4}
 
-% define superscripts for use in unit addresses, etc.
-% these may need to be followed by an '\ '
-\newcommand{\st}{\textsuperscript{st}}
-\newcommand{\nd}{\textsuperscript{nd}}
-\newcommand{\rd}{\textsuperscript{rd}}
-\newcommand{\thh}{\textsuperscript{th}}
+% One-paragraph memo (AR 25-50 2-4b(4)(a), fig 2-13): the text is not numbered, and
+% lists start at the subparagraph level, a.
+\newcommand{\oneparagraph}{%
+  \renewcommand{\theenumi}{\alph{enumi}}\renewcommand{\labelenumi}{\theenumi.}%
+  \renewcommand{\theenumii}{\arabic{enumii}}\renewcommand{\labelenumii}{(\theenumii)}%
+  \renewcommand{\theenumiii}{\alph{enumiii}}\renewcommand{\labelenumiii}{(\theenumiii)}%
+  \am@subparalayout{1}\am@parenlayout{2}\am@parenlayout{3}}
+
+% Two spaces after periods and question marks, one after commas, colons and
+% semicolons (AR 25-50 1-39b(9)). After an abbreviation, write "Mr.\ Smith" or
+% "Mr.~Smith" to get a single space.
+\newcommand{\am@sentencespacing}{%
+  \nonfrenchspacing
+  \sfcode`\:=1000 \sfcode`\;=1000 \sfcode`\,=1000
+  \normalfont\normalsize
+  \xspaceskip=2\fontdimen2\font\relax
+}
+% do not hyphenate, or break ZIP codes, in address and subject lines
+\newcommand{\am@noaddresshyphens}{\hyphenpenalty=10000 \exhyphenpenalty=10000 }
+
+% superscripts for use in unit addresses, etc.; these may need to be followed by '\ '.
+% Defined late, so that a package may own the name (soul also has an \st).
+\newcommand{\am@ordinals}{%
+  \providecommand{\st}{\textsuperscript{st}}%
+  \providecommand{\nd}{\textsuperscript{nd}}%
+  \providecommand{\rd}{\textsuperscript{rd}}%
+  \providecommand{\thh}{\textsuperscript{th}}%
+}
 
 % commands for error/warning messages for missing values
 \newcommand{\am@MissingRequiredArgError}[2]{%
@@ -226,11 +285,17 @@
     press enter to continue}}
 
 % header info
-\newcommand{\signaturedate}[1]{\def \am@signaturedate{#1}}\signaturedate{}
+\newcommand{\signaturedate}[1]{\def \am@signaturedate{#1}}
 \signaturedate{\am@MissingRequiredArgWarning{signaturedate}{DRAFT}}
-\newcommand{\suspensedate}[1]{\def\am@suspensedate{\ifstrempty{#1}{}{S: #1}}}\suspensedate{}
+% repeat \suspensedate for more than one suspense (AR 25-50 fig 2-2)
+\am@newlist{suspense}
+\newcommand{\suspensedate}[1]{\am@addto{suspense}{#1}}
+\newcommand{\am@do@suspense}[1]{\noindent\hspace*{\fill}\textbf{S: #1}\par}
 \newcommand{\officesymbol}[1]{\def \am@officesymbol{#1}}
 \officesymbol{\am@MissingRequiredArgError{officesymbol}{OFFICE SYMBOL}}
+% Army record number, printed in parentheses after the office symbol (AR 25-50 2-4a(2))
+\newcommand{\recordnumber}[1]{\def\am@recordnumber{#1}}\recordnumber{}
+\newcommand{\am@officeline}{\am@officesymbol\ifdefempty{\am@recordnumber}{}{ (\am@recordnumber)}}
 % allow replacing the logo
 \newcommand{\logo}[1]{\def\am@logo{\ifstrempty{#1}{DODb1}{#1}}}\logo{}
 
@@ -243,49 +308,56 @@
 % \addmemoline{MEMORANDUM FOR ...} % this is hopefully what most people need most of the time
 %
 % example 3:
-% \addmemoline{MEMORANDUM THRU ...}
-% \addmemoline{FOR ...}
-% This is the first method for doing THRU memorandums. It follows the previous pattern.
+% \multimemothru{....}    % one THRU addressee prints on the MEMORANDUM THRU line; more
+% \multimemothru{....}    % print below it, with hanging indents (AR 25-50 figs 2-11, 2-12).
+% \addmemoline{FOR ...}   % FOR must be specified in the \addmemoline
 %
 % example 4:
-% \multimemothru{....}    % multi line memorandums break after MEMORANDUM THRU and have
-% \multimemothru{....}    % hanging indents after each THRU line, without spaces, followed by
-% \addmemoline{FOR ...}   % a space and the FOR line. FOR must be specified in the \addmemoline
+% \multimemofor{....}     % the same for MEMORANDUM FOR, or for FOR when there is a THRU
+% \multimemofor{....}     % (AR 25-50 figs 2-5 to 2-7)
 %
-% This method deviates from examples 1-3, as it uses \multimemothru{...} to add multiple thru lines
-% with hanging indents per the AR, followed by an \addmemoline{} to complete the "FOR ..."
-%
-\newcounter{am@memoline@count}
-\newcommand{\addmemoline}[1]{\stepcounter{am@memoline@count}\listadd{\am@list@memolines}{#1}}
+\am@newlist{memoline}
+\am@newlist{memothru}
+\am@newlist{memofor}
+\newcommand{\addmemoline}[1]{\am@addto{memoline}{#1}}
+\newcommand{\memoline}{\addmemoline}
 \newcommand{\mfr}{\addmemoline{MEMORANDUM FOR RECORD}}
-\newcommand{\memoline}[1]{\addmemoline{#1}}
+\newcommand{\multimemothru}[1]{\am@addto{memothru}{#1}}
+\newcommand{\multimemofor}[1]{\am@addto{memofor}{#1}}
 \newcommand{\am@domemoline}[1]{\vspace{\baselineskip}\noindent{}#1\\}
-\newcounter{am@memothru@count}
-\newcommand{\multimemothru}[1]{\stepcounter{am@memothru@count}\listadd{\am@list@memothru}{#1}}
-\newcommand{\am@do@memothru}[1]{\noindent{}\hangindent=0.25in{}#1\\}
+\newcommand{\am@do@addressee}[1]{\noindent{}\hangindent=0.25in{}#1\\}
+\newcommand{\am@do@oneaddressee}[2]{\am@domemoline{#1 #2}}
+% #1 list, #2 label: one addressee on the label's line, several below it
+\newcommand{\am@addressees}[2]{%
+  \am@ifany{#1}{%
+    \am@ifone{#1}{\am@each{#1}{\am@do@oneaddressee{#2}}}{%
+      \am@domemoline{#2}%
+      \vspace{\baselineskip}%
+      \am@each{#1}{\am@do@addressee}}%
+  }{}}
+
 \newcommand{\am@memoline}{%
-  % if there is nothing specified, add "memorandum for record"
-  \ifnumcomp{\value{am@memoline@count}}{=}{0}{%
-    \ifnumcomp{\value{am@memothru@count}}{=}{0}{\mfr}{}}{}
-  % otherwise, skip a space and begin
-  \vspace{\baselineskip}
-  % if there are multimemothru lines:
-  \ifnumcomp{\value{am@memothru@count}}{>}{0}{%
-    \vspace{\baselineskip}
-    MEMORANDUM THRU\\
-    \vspace{\baselineskip}
-    % loop through the thru lines with hanging indent
-    \forlistloop{\am@do@memothru}{\am@list@memothru}}
-  {}
-  % after dealing with special cases, add the other lines from \addmemoline or \memoline
-  % these lines must begin with any labels such as "MEMORANDUM FOR" or "MEMORANDUM THRU" or "FOR"
-  \forlistloop{\am@domemoline}{\am@list@memolines}
+  \am@ifany{memoline}{}{\am@ifany{memofor}{}{%
+    \am@ifany{memothru}{%
+      \addmemoline{\am@MissingRequiredArgWarning{the FOR line after MEMORANDUM THRU}{FOR}}%
+    }{\mfr}}}%
+  \vspace{\baselineskip}%
+  \am@addressees{memothru}{MEMORANDUM THRU}%
+  \am@addressees{memofor}{\am@ifany{memothru}{FOR}{MEMORANDUM FOR}}%
+  \am@each{memoline}{\am@domemoline}%
 }
 
 
 %%%%% ----------------------------------------------------------------
 
-\renewcommand{\subject}[1]{\def\am@subject{SUBJECT: #1}}
+\renewcommand{\subject}[1]{\def\am@subjecttext{#1}}
+\newcommand{\am@subject}{SUBJECT: \am@subjecttext}
+% PDF title and author, for viewers and file searches
+\newcommand{\am@pdfmetadata}{%
+  \begingroup
+  \let\am@MissingRequiredArgWarning\@gobbletwo
+  \hypersetup{pdftitle={\am@subjecttext},pdfauthor={\am@author}}%
+  \endgroup}
 \subject{\am@MissingRequiredArgWarning{subject}{DRAFT}}
 
 % top and bottom of page classification markings
@@ -293,7 +365,7 @@
 \newcommand{\documentmark}[1]{\def \am@documentmark{#1}}\documentmark{}
 
 % authority line
-\newcommand{\authority}[1]{\def\am@authorityline{\ifstrempty{#1}{}{\uppercase{#1}:}}}
+\newcommand{\authority}[1]{\ifstrempty{#1}{\def\am@authorityline{}}{\def\am@authorityline{\uppercase{#1}:}}}
 \authority{}
 
 % signature block
@@ -304,59 +376,79 @@
 
 
 % add enclosures along with a total count
-\newcommand{\am@do@encl}[1]{\item #1 }
-\newcounter{am@encl@count}
-\newcommand{\addencl}[1]{\stepcounter{am@encl@count}\listadd{\am@list@encls}{#1}}
+% use \enclsnocount when the text already identifies the enclosures: prints only
+% "Encl" or "Encls", without a count or list (AR 25-50 4-2c(4), table 4-4)
+\am@newlist{encl}
+\newcounter{am@encl@item}
+\newbool{am@encls@nocount}
+\newcommand{\enclsnocount}{\booltrue{am@encls@nocount}}
+\newcommand{\addencl}[1]{\am@addto{encl}{#1}}
+\newcommand{\am@do@encl}[1]{%
+  \stepcounter{am@encl@item}%
+  \hangindent=16pt\hangafter=1
+  \strut\makebox[16pt][l]{\arabic{am@encl@item}.}#1\strut\par}
+\newcommand{\am@do@oneencl}[1]{\strut#1\strut\par}
 \newcommand{\am@encls}{%
-  \ifnumcomp{\value{am@encl@count}}{=}{0}{%
-  }{%
-    \ifnumcomp{\value{am@encl@count}}{=}{1}{%
-      \noindent{}Encl%
-      \begin{enumerate}[topsep=0pt,itemsep=0pt,parsep=0pt,itemindent=0pt,align=left,label={}]
-        \forlistloop{\am@do@encl}{\am@list@encls}
-      \end{enumerate}
-      \vspace{\baselineskip}
-    }{}%
-    \ifnumcomp{\value{am@encl@count}}{>}{2}{%
-      \noindent\theam@encl@count{} Encls%
-      \begin{enumerate}[topsep=0pt,itemsep=0pt,parsep=0pt,leftmargin=16pt,itemindent=0pt,align=left,label={\arabic*.}]
-        \forlistloop{\am@do@encl}{\am@list@encls}
-      \end{enumerate}}{}
-  }
+  \am@ifany{encl}{%
+    \am@ifone{encl}{%
+      \strut Encl\strut\par
+      \ifbool{am@encls@nocount}{}{\am@each{encl}{\am@do@oneencl}}%
+    }{%
+      \strut\ifbool{am@encls@nocount}{}{\theam@encl@count{} }Encls\strut\par
+      \ifbool{am@encls@nocount}{}{\am@each{encl}{\am@do@encl}}%
+    }%
+  }{\strut}%
 }
 
-% add distribution, with an option for continuation on the next page
-\newcommand{\am@do}[1]{#1\\}
-\newcounter{am@distro@count}
-\newcommand{\adddistro}[1]{\stepcounter{am@distro@count}\listadd{\am@list@distro}{#1}}
+% Distribution and CF start on the second line below whatever is above them. The
+% struts add up to exactly one \baselineskip, so no interline glue is needed.
+\newcommand{\am@do}[1]{\noindent\strut#1\strut\par}
+\newcommand{\am@closinghead}[1]{%
+  \vskip\baselineskip\nointerlineskip
+  \noindent\strut#1\strut\par\nobreak}
+
+% use \distronextpage to print "(see next page)" and put the whole list on its own
+% page (AR 25-50 fig 2-9)
+\am@newlist{distro}
+\newbool{am@distro@nextpage}
+\newcommand{\distronextpage}{\booltrue{am@distro@nextpage}}
+\newcommand{\adddistro}[1]{\am@addto{distro}{#1}}
 \newcommand{\am@distro}{%
-  \ifnumcomp{\value{am@distro@count}}{>}{0}{%
-    \vspace{\baselineskip}%
-    \noindent{}DISTRIBUTION:\\%
-    \forlistloop{\am@do}{\am@list@distro}}{}}
+  \am@ifany{distro}{%
+    \am@closinghead{DISTRIBUTION:}%
+    \ifbool{am@distro@nextpage}{\am@do{(see next page)}}{%
+      \am@each{distro}{\am@do}}}{}}
+\newcommand{\am@distrolist}{%
+  \am@ifany{distro}{%
+    \am@do{DISTRIBUTION:}\am@each{distro}{\am@do}}{}}
 % insert \continuedistro at the beginning of an \adddistro list in order to push it to the next page
 \newcommand{\continuedistro}{\adddistro{(CONTINUED)\clearpage
-    DISTRIBUTION:}}
+    \noindent DISTRIBUTION:}}
 
 % add cf, with an option for continuation on the next page
-\newcounter{am@cf@count}
-\newcommand{\addcf}[1]{\stepcounter{am@cf@count}\listadd{\am@list@cf}{#1}}
+% use \cfwithoutencls when no CF addressee gets the enclosures (AR 25-50 2-4c(5))
+\am@newlist{cf}
+\newbool{am@cf@withoutencls}
+\newcommand{\cfwithoutencls}{\booltrue{am@cf@withoutencls}}
+\newcommand{\addcf}[1]{\am@addto{cf}{#1}}
 \newcommand{\am@cf}{%
-  \ifnumcomp{\value{am@cf@count}}{>}{0}{%
-    \vspace{\baselineskip}%
-    \noindent{}CF:\\
-    \forlistloop{\am@do}{\am@list@cf}}{}}
+  \am@ifany{cf}{%
+    \am@closinghead{CF:\ifbool{am@cf@withoutencls}{ (w/o
+      \am@ifone{encl}{encl}{encls})}{}}%
+    \am@each{cf}{\am@do}}{}}
 % insert \continuecf at the beginning of an \addcf list in order to push it to the next page
 \newcommand{\continuecf}{\addcf{(CONTINUED)\clearpage
-    CF:}}
+    \noindent CF:}}
 
 
-
+% top and bottom markings on every page, drawn at shipout from the page's top-left
+% corner. (The background package nested this in its own tikzpicture, which
+% XeLaTeX placed mid-page.) Plain coordinates need no extra LaTeX pass.
 \newcommand{\am@classmark}[1]{%
-  \begin{tikzpicture}[remember picture, overlay]
-    \node[align=center,anchor=north,yshift=-24pt] at (current page.north) {#1};
-    \node[align=center,anchor=south,yshift=36pt] at (current page.south) {#1};
-  \end{tikzpicture}
+  \put(0,0){\begin{tikzpicture}[overlay]
+    \node[align=center,anchor=north,yshift=-24pt] at (0.5\paperwidth,0) {\normalfont#1};
+    \node[align=center,anchor=south,yshift=36pt] at (0.5\paperwidth,-\paperheight) {\normalfont#1};
+  \end{tikzpicture}}%
 }
 
 \newcommand{\am@putlogo}{%
@@ -371,34 +463,38 @@
 %    https://www.ntg.nl/maps/31/15.pdf "Exact layout with LaTeX" Siep Kroonenberg
 %    uses plain tex and picture environment
 
-\newcounter{am@address@count}
+\am@newlist{address}
 \newcommand{\department}[1]{\def\am@department{\ifstrempty{#1}{DEPARTMENT OF THE ARMY}{\uppercase{#1}}}}\department{}
-\newcommand{\address}[1]{\stepcounter{am@address@count}\listadd{\am@list@address}{#1}}
-\newcommand{\am@do@address}[1]{\fontsize{8pt}{5pt}\selectfont\textbf{\uppercase{#1}}\\}
+\newcommand{\address}[1]{\am@addto{address}{#1}}
+\newcommand{\am@do@address}[1]{\textbf{\uppercase{#1}}\par}
 \newcommand{\dodheader}{%
-  \ifnumcomp{\value{am@address@count}}{<}{2}{
-    \address{Organizational Name/Title}
-	 \address{Standardized Street Address}
-	 \address{City, State, 12345-1234}
-  }{}
+  \am@ifany{address}{}{%
+    \address{\am@MissingRequiredArgWarning{address}{Organizational Name/Title}}}%
   \thispagestyle{plain}%
+  \begingroup
   \begin{tikzpicture}[remember picture, overlay]%
-    \setstretch{0.7}\fontfamily\sfdefault\selectfont%
-    \node[align=center,anchor=north,inner sep=0pt,yshift=-0.625in] at (current page.north) {%
-      \fontsize{10pt}{10pt}\selectfont\textbf{\am@department}\\
-      \forlistloop{\am@do@address}{\am@list@address}
+    \node[anchor=north,inner sep=0pt,yshift=-0.625in] at (current page.north) {%
+      \parbox{\textwidth}{\centering\setlength{\parskip}{0pt}\sffamily
+        \fontsize{10pt}{10pt}\selectfont\textbf{\am@department}\par
+        \fontsize{8pt}{10pt}\selectfont
+        \am@each{address}{\am@do@address}}%
     };%%
   \end{tikzpicture}%%
   \par%there must be a \par here, or things break!
   \vspace{-2\baselineskip}
-  %conditional block for optional suspense date:
-  \ifstrempty{\am@suspensedate}{}{%
-    \vspace{-2\baselineskip}
-    \noindent\,\hspace*{\fill}\am@suspensedate\\
-    \vspace{\baselineskip}}
-  \noindent\am@officesymbol\hspace*{\fill}\am@signaturedate\\
+  \vspace{-\am@headextra}
+  \am@noaddresshyphens
+  % suspense dates end two lines above the memorandum date
+  \am@ifany{suspense}{%
+    \begingroup
+    \setlength{\parskip}{0pt}%
+    \vspace{-\value{am@suspense@count}\baselineskip}%
+    \am@each{suspense}{\am@do@suspense}%
+    \endgroup}{}
+  \noindent\am@officeline\hspace*{\fill}\am@signaturedate\\
   \am@memoline
   \vspace{\baselineskip}
-  \noindent\am@subject\\
+  \noindent\am@subject
+  \par
+  \endgroup
 }
-
